@@ -1,0 +1,260 @@
+video-site/
+├── index.html
+├── app.js
+├── style.css
+<!DOCTYPE html>
+<html>
+<head>
+  <title>My Video Platform</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<h1>My Video Platform</h1>
+
+<input type="file" id="videoFile" accept="video/*">
+<input type="text" id="title" placeholder="Video title">
+<button onclick="uploadVideo()">Upload</button>
+
+<hr>
+
+<div id="videos"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>body {
+  background: #0f0f0f;
+  color: white;
+  font-family: Arial;
+  padding: 20px;
+}
+
+video {
+  width: 300px;
+  display: block;
+  margin-bottom: 10px;body {
+  background: #0f0f0f;
+  color: white;
+  font-family: Arial;
+  padding: 20px;
+}
+
+video {
+  width: 300px;
+  display: block;
+  margin-bottom: 10px;
+}
+
+input, button {
+  margin: 5px;
+}
+}
+
+input, button {
+  margin: 5px;
+}import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";
+import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+/* 🔥 PUT YOUR FIREBASE CONFIG HERE */
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "ID",
+  appId: "APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const storage = getStorage();
+const db = getFirestore();
+
+window.uploadVideo = async () => {
+  const file = document.getElementById("videoFile").files[0];
+  const title = document.getElementById("title").value;
+
+  if (!file || !title) return alert("Missing video or title");
+
+  const videoRef = ref(storage, `videos/${file.name}`);
+  await uploadBytes(videoRef, file);
+  const url = await getDownloadURL(videoRef);
+
+  await addDoc(collection(db, "videos"), {
+    title: title,
+    url: url
+  });
+
+  alert("Uploaded!");
+  loadVideos();
+};
+
+async function loadVideos() {
+  const videosDiv = document.getElementById("videos");
+  videosDiv.innerHTML = "";
+
+  const snapshot = await getDocs(collection(db, "videos"));
+  snapshot.forEach(doc => {
+    const data = doc.data();
+    videosDiv.innerHTML += `
+      <h3>${data.title}</h3>
+      <video controls src="${data.url}"></video>
+    `;
+  });
+}
+
+loadVideos();allow read, write: if true;video-platform/
+├── index.html
+├── login.html
+├── channel.html
+├── style.css
+├── app.js
+├── auth.jsimport { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+export const firebaseConfig = {
+  apiKey: "YOUR_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "ID",
+  appId: "APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth();
+export const db = getFirestore();
+
+window.signup = async () => {
+  const email = emailInput.value;
+  const pass = passwordInput.value;
+  const user = await createUserWithEmailAndPassword(auth, email, pass);
+  await setDoc(doc(db, "users", user.user.uid), {
+    email,
+    subscribers: []
+  });
+};
+
+window.login = async () => {
+  await signInWithEmailAndPassword(auth, emailInput.value, passwordInput.value);
+};
+
+onAuthStateChanged(auth, user => {
+  if (user) location.href = "index.html";
+});<input id="emailInput" placeholder="Email">
+<input id="passwordInput" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<button onclick="signup()">Sign Up</button>
+<script type="module" src="auth.js"></script><h1>MyTube</h1>
+
+<input type="file" id="videoFile">
+<input id="title" placeholder="Title">
+<button onclick="uploadVideo()">Upload</button>
+
+<input id="search" placeholder="Search..." oninput="searchVideos()">
+
+<div id="feed"></div>
+
+<script type="module" src="app.js"></script>import { firebaseConfig } from "./auth.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, getDocs,
+  doc, updateDoc, arrayUnion
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import {
+  getStorage, ref, uploadBytes, getDownloadURL
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+
+initializeApp(firebaseConfig);
+const db = getFirestore();
+const storage = getStorage();
+const auth = getAuth();
+
+window.uploadVideo = async () => {
+  const file = videoFile.files[0];
+  const title = document.getElementById("title").value;
+
+  const refVid = ref(storage, `videos/${Date.now()}_${file.name}`);
+  await uploadBytes(refVid, file);
+  const url = await getDownloadURL(refVid);
+
+  await addDoc(collection(db, "videos"), {
+    title,
+    url,
+    likes: [],
+    comments: [],
+    creator: auth.currentUser.uid,
+    created: Date.now()
+  });
+
+  loadFeed();
+};
+
+async function loadFeed() {
+  feed.innerHTML = "";
+  const snap = await getDocs(collection(db, "videos"));
+  snap.forEach(v => renderVideo(v.id, v.data()));
+}
+
+function renderVideo(id, data) {
+  feed.innerHTML += `
+    <div class="video">
+      <h3>${data.title}</h3>
+      <video controls src="${data.url}"></video>
+      <button onclick="likeVideo('${id}')">👍 ${data.likes.length}</button>
+      <input placeholder="Comment" onkeydown="comment(event,'${id}')">
+      <div>${data.comments.map(c => `<p>${c}</p>`).join("")}</div>
+    </div>
+  `;
+}
+
+window.likeVideo = async (id) => {
+  await updateDoc(doc(db, "videos", id), {
+    likes: arrayUnion(auth.currentUser.uid)
+  });
+  loadFeed();
+};
+
+window.comment = async (e, id) => {
+  if (e.key !== "Enter") return;
+  await updateDoc(doc(db, "videos", id), {
+    comments: arrayUnion(e.target.value)
+  });
+  e.target.value = "";
+  loadFeed();
+};
+
+window.searchVideos = async () => {
+  const q = search.value.toLowerCase();
+  feed.innerHTML = "";
+  const snap = await getDocs(collection(db, "videos"));
+  snap.forEach(v => {
+    if (v.data().title.toLowerCase().includes(q))
+      renderVideo(v.id, v.data());
+  });
+};
+
+loadFeed();body {
+  background: #0f0f0f;
+  color: white;
+  font-family: Arial;
+}
+
+.video {
+  border-bottom: 1px solid #333;
+  margin-bottom: 20px;
+}
+
+video {
+  width: 320px;
+}allow read: if true;
+allow write: if request.auth != null;allow read: if true;
+allow write: if request.auth != null;video-platformnpm install -g firebase-toolsfirebase loginfirebase init hosting✔ Deploy complete!
+Hosting URL: https://your-project.web.app
